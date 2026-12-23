@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# env — only the .example template is committed
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# logs & os noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# vercel
+.vercel
