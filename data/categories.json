@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Electronics",
+    "slug": "electronics",
+    "icon": "Smartphone",
+    "description": "Phones, laptops, cameras, consoles and audio gear — tested pre-owned devices from verified Bechedaw sellers.",
+    "imagePrompt": "Flat lay of pre-owned electronics on a pale warm surface: a smartphone, a slim laptop, over-ear headphones and a compact camera, soft daylight, clean editorial marketplace photography, no text"
+  },
+  {
+    "name": "Furniture",
+    "slug": "furniture",
+    "icon": "Sofa",
+    "description": "Sofas, beds, desks and seating that still have years left in them, priced for real homes.",
+    "imagePrompt": "Warm minimal living room corner with a light grey fabric sofa, a wooden coffee table and a woven jute rug, large window light, calm editorial interior photography, no text"
+  },
+  {
+    "name": "Vehicles",
+    "slug": "vehicles",
+    "icon": "Car",
+    "description": "Motorcycles, scooters, cars and bicycles listed with honest details and real kilometre readings.",
+    "imagePrompt": "Clean side profile of a dark blue commuter motorcycle parked on a quiet Dhaka street at golden hour, shallow depth of field, editorial automotive photography, no text"
+  },
+  {
+    "name": "Books",
+    "slug": "books",
+    "icon": "BookOpen",
+    "description": "Bangla literature, academic sets and exam guides — read once, passed on at a fair price.",
+    "imagePrompt": "Neat stack of hardcover books with slightly worn spines on a wooden table beside a cup of tea, warm window light, cosy editorial still life, no text"
+  },
+  {
+    "name": "Fashion",
+    "slug": "fashion",
+    "icon": "Shirt",
+    "description": "Sarees, panjabis, shoes and accessories — new and gently worn pieces for everyday and occasion.",
+    "imagePrompt": "Elegant folded handwoven saree in deep teal with gold border resting on a pale linen surface beside a pair of leather sandals, soft window light, editorial fashion still life, no text"
+  },
+  {
+    "name": "Home Appliances",
+    "slug": "home-appliances",
+    "icon": "Refrigerator",
+    "description": "Air conditioners, refrigerators, washing machines and kitchen appliances with working-condition notes.",
+    "imagePrompt": "Bright modern kitchen corner with a stainless steel refrigerator, a front-load washing machine and a rice cooker on a clean counter, soft daylight, editorial appliance photography, no text"
+  }
+]
