@@ -29,7 +29,13 @@ router.post("/checkout", verifyToken, async (req, res) => {
     return sendError(res, "PAYMENT_NOT_ALLOWED", "This order has already been paid.");
   }
 
-  const result = await beginCheckout({ order });
+  let result;
+  try {
+    result = await beginCheckout({ order });
+  } catch (error) {
+    console.error("[bechedaw] checkout failed:", error?.message ?? error);
+    return sendError(res, "UPSTREAM_ERROR", "Could not start checkout. Please try again.");
+  }
   if (result.error === "NOT_CONFIGURED") {
     return sendError(res, "NOT_CONFIGURED", "Payments are not configured on this server yet.");
   }
@@ -43,7 +49,13 @@ router.post("/stripe/confirm", verifyToken, async (req, res) => {
   const sessionId = String(req.body?.sessionId ?? "");
   if (!sessionId) return sendError(res, "VALIDATION", "A session id is required.");
 
-  const result = await confirmStripeSession({ sessionId, userId: userId(req) });
+  let result;
+  try {
+    result = await confirmStripeSession({ sessionId, userId: userId(req) });
+  } catch (error) {
+    console.error("[bechedaw] stripe confirm failed:", error?.message ?? error);
+    return sendError(res, "UPSTREAM_ERROR", "Could not verify that payment.");
+  }
   if (result.error === "NOT_CONFIGURED") return sendError(res, "NOT_CONFIGURED", "Stripe is not configured.");
   if (result.error === "FORBIDDEN") return sendError(res, "FORBIDDEN", "This payment does not belong to you.");
   if (result.error) return sendError(res, result.error === "VALIDATION" ? "VALIDATION" : "UPSTREAM_ERROR", "Could not verify that payment.");
