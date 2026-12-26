@@ -93,7 +93,7 @@ export function toObjectId(value) {
 /** Safe index creation — a single index failure never blocks serving requests. */
 export async function ensureIndexes() {
   const specs = [
-    ["user", { email: 1 }, { unique: true }],
+    ["users", { email: 1 }, { unique: true }],
     ["categories", { slug: 1 }, { unique: true }],
     ["categories", { name: 1 }, { unique: true }],
     ["listings", { sellerId: 1 }, {}],
