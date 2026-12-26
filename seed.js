@@ -27,9 +27,23 @@ const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is not set. Copy .env.example to .env and fill it in.");
 const DB_NAME = process.env.DB_NAME || "bechedaw";
 
-const IMAGE_ENDPOINT = "https://coresg-normal.trae.ai/api/ide/v1/text_to_image";
-const img = (prompt, size = "landscape_4_3") =>
-  `${IMAGE_ENDPOINT}?prompt=${encodeURIComponent(prompt)}&image_size=${size}`;
+/**
+ * Seeded photographs live in the client's `public/images/` folder and are
+ * served from the web root, so every value stored on a document is a
+ * root-relative path:
+ *
+ *   avatars     → /images/avatars/{email local-part}.jpg
+ *   categories  → /images/categories/{slug}.jpg
+ *   listings    → /images/listings/{NN}-a.jpg and {NN}-b.jpg (row order in data/listings.json)
+ *   KYC sample  → /images/kyc/document.jpg
+ */
+const avatarImage = (email) => `/images/avatars/${email.split("@")[0]}.jpg`;
+const categoryImage = (slug) => `/images/categories/${slug}.jpg`;
+const listingImages = (index) => {
+  const nn = String(index + 1).padStart(2, "0");
+  return [`/images/listings/${nn}-a.jpg`, `/images/listings/${nn}-b.jpg`];
+};
+const KYC_DOCUMENT_IMAGE = "/images/kyc/document.jpg";
 
 const DAY = 24 * 60 * 60 * 1000;
 function daysAgo(days, hour = 7) {
@@ -149,6 +163,26 @@ const USERS = [
     imagePrompt: "Head and shoulders portrait of a steady South Asian man in his forties in a checked shirt, workshop wall blurred behind, warm daylight, documentary portrait, no text",
   },
   {
+    email: "banned@bechedaw.com",
+    password: "Buyer123",
+    name: "Banned Demo User",
+    role: "user",
+    isBanned: true,
+    phone: "+880 1711 000 999",
+    address: "Mirpur, Dhaka 1210",
+    bio: "Seeded suspended account — sign-in is refused with an account-banned message.",
+  },
+  {
+    email: "rejected@bechedaw.com",
+    password: "Seller123",
+    name: "Rejected Applicant",
+    role: "user",
+    sellerStatus: "rejected",
+    phone: "+880 1711 000 998",
+    address: "Uttara, Dhaka 1230",
+    bio: "Seeded account whose seller application was rejected.",
+  },
+  {
     email: "rumi@bechedaw.com",
     password: "Buyer123",
     name: "Rumi Akter",
@@ -201,7 +235,7 @@ const listingsData = JSON.parse(readFileSync(new URL("./data/listings.json", imp
 const userByName = (email) => USERS.find((u) => u.email === email);
 
 async function seedUsers(db) {
-  const users = db.collection("user");
+  const users = db.collection("users");
   const accounts = db.collection("account");
   const byEmail = new Map();
 
@@ -219,7 +253,8 @@ async function seedUsers(db) {
       bio: spec.bio ?? "",
       businessName: spec.businessName ?? "",
       businessDescription: spec.businessDescription ?? "",
-      image: img(spec.imagePrompt, "square"),
+      ...(spec.isBanned !== undefined ? { isBanned: spec.isBanned } : {}),
+      image: avatarImage(spec.email),
       updatedAt: now,
     };
 
@@ -232,7 +267,7 @@ async function seedUsers(db) {
         _id,
         email: spec.email,
         emailVerified: true,
-        isBanned: false,
+        isBanned: Boolean(spec.isBanned),
         wishlist: [],
         wishlistPriceMap: {},
         createdAt: now,
@@ -272,7 +307,7 @@ async function seedCategories(db) {
       slug: spec.slug,
       description: spec.description,
       icon: spec.icon ?? "Package",
-      image: img(spec.imagePrompt, "landscape_4_3"),
+      image: categoryImage(spec.slug),
       isActive: true,
       updatedAt: now,
     };
@@ -291,7 +326,7 @@ async function seedListings(db, users, categories) {
   const listings = db.collection("listings");
   const byTitle = new Map();
 
-  for (const spec of listingsData) {
+  for (const [index, spec] of listingsData.entries()) {
     const seller = users.get(spec.sellerEmail);
     const category = categories.get(spec.category);
     if (!seller) throw new Error(`Listing "${spec.title}" references unknown seller ${spec.sellerEmail}.`);
@@ -301,7 +336,7 @@ async function seedListings(db, users, categories) {
     const doc = {
       title: spec.title,
       description: spec.description,
-      images: [img(spec.imagePrompt, "landscape_4_3"), img(`${spec.imagePrompt}, alternate angle`, "landscape_4_3")],
+      images: listingImages(index),
       price: spec.price,
       categoryId: category._id,
       categoryName: category.name,
@@ -457,7 +492,7 @@ async function seedSellerApplications(db, users) {
           applicantEmail: user.email,
           businessName: userByName(spec.email)?.businessName ?? user.name,
           businessDescription: userByName(spec.email)?.businessDescription ?? "",
-          nidOrDocument: img("Scanned national identity card on a plain white surface, redacted personal numbers, top down documentary photograph, no text", "landscape_4_3"),
+          nidOrDocument: KYC_DOCUMENT_IMAGE,
           status: spec.status,
           reviewNote: spec.reviewNote,
           reviewedAt: spec.status === "pending" ? null : daysAgo(spec.days - 1),
@@ -510,7 +545,7 @@ async function main() {
   await seedNotifications(db, users);
 
   const [userCount, catCount, listingCount, orderCount, payCount, reviewCount] = await Promise.all([
-    db.collection("user").countDocuments(),
+    db.collection("users").countDocuments(),
     db.collection("categories").countDocuments(),
     db.collection("listings").countDocuments(),
     db.collection("orders").countDocuments(),

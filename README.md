@@ -4,6 +4,19 @@ REST API for **Bechedaw.com**, a community buy-and-sell marketplace for pre-owne
 
 Node ESM + **Express 5** + the official **MongoDB driver** (no Mongoose) + **JWT verification over JWKS** (`jose`) + **Stripe / SSLCommerz** behind one adapter + a **grounded Gemini assistant**.
 
+**Purpose:** power the Bechedaw.com pre-owned goods community marketplace with modular REST APIs, BetterAuth JWT (JWKS) verification and three-role RBAC, moderated listings and seller approvals, server-verified Stripe/SSLCommerz payments, MongoDB aggregation analytics, notifications, PDF receipts and a grounded AI shopping assistant.
+
+- **Live site URL (reference):** https://bechedaw.vercel.app/ · **Local API URL:** http://localhost:8000 (`GET /` health check)
+- **GitHub repositories:** Server https://github.com/zamanic/bechedaw-server · Client https://github.com/zamanic/bechedaw-client
+
+## Key features
+
+- Modular MVC structure (`server.js` entry, `src/app.js`, `src/module/<name>/{model,controller,route}.js`) with ESLint 9 clean.
+- BetterAuth `users` collection with roles `admin | user | seller`, `sellerStatus` tracking and `sellerApplications` approval workflow.
+- Listing moderation (`pending → active/rejected`), featured listings, advanced MongoDB search/filter/sort/pagination.
+- Stripe Checkout + `/payments/checkout-verify` idempotent verification (`integration_identifier: "ph0011"`), SSLCommerz callbacks, unique `transactionId` and partial unique indexes preventing duplicate payments.
+- Delivered-order-only one-per-order reviews, wishlist with price-drop alerts, in-app notifications + optional SMTP email, PDF receipts (`pdfkit`), grounded Gemini assistant (`/api/ai/assistant`), and full aggregation pipelines (`$match`, `$group`, `$project`, `$lookup`, `$sort`).
+
 ---
 
 ## Tech stack
@@ -27,12 +40,12 @@ Node ESM + **Express 5** + the official **MongoDB driver** (no Mongoose) + **JWT
 npm install
 cp .env.example .env     # then fill in MONGODB_URI, STRIPE_SECRET_KEY, ...
 npm run seed             # 6 categories, 27 listings, 9 accounts, orders, reviews
-npm run dev              # nodemon index.js  → http://localhost:8000
+npm run dev              # nodemon server.js  → http://localhost:8000
 # or
-npm start                # node index.js
+npm start                # node server.js
 ```
 
-The server boots only after `await connectToMongoDB()` and `ensureIndexes()` succeed, so a bad `MONGODB_URI` fails loudly and immediately.
+The server boots only after `await connectDB()` and `ensureIndexes()` succeed, so a bad `MONGODB_URI` fails loudly and immediately.
 
 `GET http://localhost:8000/` returns `{ ok: true, service: "bechedaw-api" }` — a one-line health check.
 
@@ -47,6 +60,20 @@ See [.env.example](./.env.example). All of it is required except the optional em
 - `ALLOW_TEST_PAYMENTS` — dev only; enables `POST /api/payments/mark-paid`
 
 ---
+
+## npm packages used
+
+| Package | Purpose |
+| --- | --- |
+| `express`, `cors`, `dotenv` | Express 5 HTTP server, CORS allow-list and `.env` configuration. |
+| `mongodb` | Official MongoDB driver (pooled `MongoClient`, aggregation pipelines, indexes). |
+| `jose` | `createRemoteJWKSet` + `jwtVerify` against the client's BetterAuth `/api/auth/jwks`. |
+| `stripe`, `sslcommerz-lts` | Stripe Checkout/refunds/webhooks and SSLCommerz sandbox payments. |
+| `@google/genai` | Google Gemini AI assistant (key stored only in backend `GEMINI_API_KEY`). |
+| `pdfkit` | PDF invoice/receipt generation (loaded via `createRequire` for ESM export maps). |
+| `nodemailer` | Optional transactional email notifications (no-op when SMTP unset). |
+| `eslint`, `@eslint/js`, `eslint-plugin-import`, `globals` (dev) | Flat ESLint 9 configuration (`npm run lint`). |
+| `nodemon` (dev) | `npm run dev` watch mode (`nodemon server.js`). |
 
 ## API surface
 
@@ -117,7 +144,7 @@ Also seeded: `rima@bechedaw.com`, `sakib@bechedaw.com` (approved sellers), `maya
 
 ## Deploy (Vercel)
 
-`vercel.json` routes every request to `index.js`, which exports the Express app and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly).
+`vercel.json` routes every request to `server.js`, which exports the Express app from `src/app.js` and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly).
 
 ---
 
