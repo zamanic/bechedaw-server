@@ -298,7 +298,7 @@ export async function downloadReceipt(req, res) {
   if (!allowed) return sendError(res, "INVALID_ID", "Order not found.");
   if (order.paymentStatus !== "paid") return sendError(res, "CONFLICT", "A receipt is available only after payment.");
 
-  streamReceipt({ order, payment: data.payment ?? {}, buyer: data.buyer, seller: data.seller }, res);
+  await streamReceipt({ order, payment: data.payment ?? {}, buyer: data.buyer, seller: data.seller }, res);
 }
 
 /* POST /payments/mark-paid — dev/testing helper only (guarded by env flag). */

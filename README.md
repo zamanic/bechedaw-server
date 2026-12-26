@@ -70,7 +70,7 @@ See [.env.example](./.env.example). All of it is required except the optional em
 | `jose` | `createRemoteJWKSet` + `jwtVerify` against the client's BetterAuth `/api/auth/jwks`. |
 | `stripe`, `sslcommerz-lts` | Stripe Checkout/refunds/webhooks and SSLCommerz sandbox payments. |
 | `@google/genai` | Google Gemini AI assistant (key stored only in backend `GEMINI_API_KEY`). |
-| `pdfkit` | PDF invoice/receipt generation (loaded via `createRequire` for ESM export maps). |
+| `pdfkit` | PDF invoice/receipt generation (lazily imported via its ESM entry so it works on Vercel's Node runtime). |
 | `nodemailer` | Optional transactional email notifications (no-op when SMTP unset). |
 | `eslint`, `@eslint/js`, `eslint-plugin-import`, `globals` (dev) | Flat ESLint 9 configuration (`npm run lint`). |
 | `nodemon` (dev) | `npm run dev` watch mode (`nodemon server.js`). |
@@ -144,7 +144,7 @@ Also seeded: `rima@bechedaw.com`, `sakib@bechedaw.com` (approved sellers), `maya
 
 ## Deploy (Vercel)
 
-`vercel.json` routes every request to `server.js`, which exports the Express app from `src/app.js` and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly).
+`api/entry.js` is the Vercel serverless entry (it re-exports the same Express app from `src/app.js`), and `vercel.json` rewrites every request to it and bundles `pdfkit` via `functions.includeFiles`. `server.js` stays the root entry for local development (`node server.js`) and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings for the **Production** environment, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly). Deploy with `vercel --prod`.
 
 ---
 

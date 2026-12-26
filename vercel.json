@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
-  "builds": [{ "src": "server.js", "use": "@vercel/node" }],
-  "routes": [{ "src": "/(.*)", "dest": "server.js" }]
+  "functions": {
+    "api/entry.js": {
+      "includeFiles": "node_modules/pdfkit/**"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/entry" }]
 }
