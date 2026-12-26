@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createLocalJWKSet, createRemoteJWKSet, jwtVerify } from "jose";
 import { col, toObjectId } from "../config/db.js";
 import { sendError } from "../../lib/errors.js";
 
@@ -8,6 +8,11 @@ import { sendError } from "../../lib/errors.js";
  * Verifies `Authorization: Bearer <jwt>` against `${CLIENT_URL}/api/auth/jwks`,
  * then reads the live user projection so role, sellerStatus and isBanned are
  * always current. Attaches `req.user` with both `id` and payload fields.
+ *
+ * A deployed API (e.g. Vercel) cannot reach a client running on localhost, so
+ * when the remote JWKS fetch fails the same BetterAuth public keys are read
+ * from the shared `jwks` collection instead. Both paths use the same EdDSA
+ * keys and the same issuer/audience check.
  */
 
 let JWKS;
@@ -22,6 +27,60 @@ function getJWKS() {
   const clientURL = process.env.CLIENT_URL.replace(/\/+$/, "");
   JWKS = createRemoteJWKSet(new URL(`${clientURL}/api/auth/jwks`));
   return JWKS;
+}
+
+/* Database-backed JWKS fallback (shared MongoDB holds BetterAuth's key pair). */
+let dbJWKS;
+let dbJWKSAt = 0;
+let fallbackLogged = false;
+const DB_JWKS_TTL_MS = 5 * 60 * 1000;
+
+async function getDatabaseJWKS() {
+  if (dbJWKS && Date.now() - dbJWKSAt < DB_JWKS_TTL_MS) return dbJWKS;
+
+  const rows = await col("jwks")
+    .find({}, { projection: { publicKey: 1, alg: 1 } })
+    .toArray();
+
+  const keys = [];
+  for (const row of rows) {
+    try {
+      const jwk = JSON.parse(row.publicKey);
+      // BetterAuth exposes the row `_id` as `kid` on /api/auth/jwks.
+      keys.push({ ...jwk, kid: String(row._id), alg: row.alg || jwk.alg || "EdDSA" });
+    } catch {
+      // Skip malformed rows; another valid key may still verify the token.
+    }
+  }
+
+  if (!keys.length) throw new Error("No BetterAuth JWKS keys found in the database");
+
+  dbJWKS = createLocalJWKSet({ keys });
+  dbJWKSAt = Date.now();
+  return dbJWKS;
+}
+
+async function verifyJwt(token, options) {
+  try {
+    return await jwtVerify(token, getJWKS(), options);
+  } catch (remoteError) {
+    try {
+      const result = await jwtVerify(token, await getDatabaseJWKS(), options);
+      if (!fallbackLogged) {
+        fallbackLogged = true;
+        console.warn("[bechedaw] Remote JWKS unreachable — verified with database keys instead.");
+      }
+      return result;
+    } catch (dbError) {
+      console.error(
+        "JWT verification failed:",
+        remoteError?.message ?? remoteError,
+        "| db fallback:",
+        dbError?.message ?? dbError
+      );
+      throw remoteError;
+    }
+  }
 }
 
 function readBearer(req) {
@@ -42,12 +101,9 @@ async function authenticate(req, res) {
 
   let payload;
   try {
-    ({ payload } = await jwtVerify(token, getJWKS(), {
-      issuer: process.env.CLIENT_URL.replace(/\/+$/, ""),
-      audience: process.env.CLIENT_URL.replace(/\/+$/, ""),
-    }));
-  } catch (error) {
-    console.error("JWT verification failed:", error?.message ?? error);
+    const issuer = (process.env.CLIENT_URL ?? "").replace(/\/+$/, "");
+    ({ payload } = await verifyJwt(token, issuer ? { issuer, audience: issuer } : {}));
+  } catch {
     sendError(res, "UNAUTHORIZED", "Invalid or expired token");
     return null;
   }

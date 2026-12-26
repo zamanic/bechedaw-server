@@ -54,7 +54,7 @@ The server boots only after `await connectDB()` and `ensureIndexes()` succeed, s
 See [.env.example](./.env.example). All of it is required except the optional email block:
 
 - `MONGODB_URI`, `DB_NAME=bechedaw`
-- `CLIENT_URL` (CORS allow-list **and** the JWKS issuer/audience — the client must be running)
+- `CLIENT_URL` (CORS allow-list **and** the JWT issuer/audience — it must be the public origin of the client that issues the tokens; when it is `http://localhost:3000` the server verifies keys from the shared `jwks` collection instead of fetching the unreachable localhost JWKS)
 - `PAYMENT_PROVIDER=stripe|sslcommerz`, with that provider's keys
 - `GEMINI_API_KEY` (optional — the assistant reports `503 NOT_CONFIGURED` without it)
 - `ALLOW_TEST_PAYMENTS` — dev only; enables `POST /api/payments/mark-paid`
@@ -112,7 +112,7 @@ List endpoints return
 
 1. **Grounded AI assistant** — `lib/gemini.js` + `routes/aiRoutes.js`. Server-side intent extraction builds one Mongo query; only those listings are passed to Gemini, which is instructed to never invent inventory. Missing key → `503 NOT_CONFIGURED`.
 2. **Search, filter, sort, pagination in the database** — `routes/listingRoutes.js`. Regex search across title/description/tags, category/price/condition/location/featured filters, a whitelisted sort map and `skip`/`limit`. The 27 seeded listings span multiple pages.
-3. **JWT + JWKS + RBAC** — `middleware/verifyToken.js`. One reusable middleware verifies the token against the client's JWKS, then re-reads `role`, `sellerStatus` and `isBanned` from Mongo so a revoked account stops working immediately. `verifyRole`, `verifyApprovedSeller` and `verifyAdmin` build on it.
+3. **JWT + JWKS + RBAC** — `middleware/verifyToken.js`. One reusable middleware verifies the token against the client's JWKS (falling back to the BetterAuth public keys stored in the shared `jwks` collection when the remote JWKS is unreachable, e.g. a Vercel function calling a localhost client), then re-reads `role`, `sellerStatus` and `isBanned` from Mongo so a revoked account stops working immediately. `verifyRole`, `verifyApprovedSeller` and `verifyAdmin` build on it.
 4. **MongoDB aggregation analytics** — `routes/analyticsRoutes.js`. `$facet`, `$group`, `$project`, `$sort` and `$lookup`-backed category breakdowns power all three dashboards.
 
 ---
@@ -144,7 +144,7 @@ Also seeded: `rima@bechedaw.com`, `sakib@bechedaw.com` (approved sellers), `maya
 
 ## Deploy (Vercel)
 
-`api/entry.js` is the Vercel serverless entry (it re-exports the same Express app from `src/app.js`), and `vercel.json` rewrites every request to it and bundles `pdfkit` via `functions.includeFiles`. `server.js` stays the root entry for local development (`node server.js`) and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings for the **Production** environment, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly). Deploy with `vercel --prod`.
+`api/entry.js` is the Vercel serverless entry (it re-exports the same Express app from `src/app.js`), and `vercel.json` rewrites every request to it and bundles `pdfkit` via `functions.includeFiles`. `server.js` stays the root entry for local development (`node server.js`) and skips `app.listen()` when `VERCEL` is set. Set every variable from `.env.example` in the project settings for the **Production** environment, with `CLIENT_URL` pointing at the deployed client origin (it is also the JWT issuer/audience, so it must match exactly). If the client is still only running on localhost, keep `CLIENT_URL=http://localhost:3000`: protected endpoints still work because `verifyToken` falls back to the BetterAuth keys in the shared `jwks` collection, while public endpoints need only MongoDB. Deploy with `vercel --prod`.
 
 ---
 
